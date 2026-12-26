@@ -1,0 +1,204 @@
+<!-- COBOT7: an original 7-DOF collaborative arm in the ~1 m reach / 5 kg payload class.
+     Joint layout: shoulder (yaw, pitch, roll) - elbow (pitch) - wrist (roll, pitch, roll).
+     The elbow and wrist-pitch housings sit side by side (lateral offsets), so the elbow can
+     fold nearly flat without self-collision. Zero configuration = arm pointing straight up.
+     Eye-in-hand stereo camera on the flange (60 mm baseline, looking along the tool axis).
+     Units: m, kg, rad. -->
+<mujoco model="cobot7">
+  <compiler angle="radian" autolimits="true"/>
+  <option timestep="0.002" integrator="implicitfast"/>
+
+  <default>
+    <joint damping="2" armature="0.05" frictionloss="0.1"/>
+    <geom contype="1" conaffinity="1" density="1300" rgba="0.94 0.95 0.96 1"/>
+    <position inheritrange="1"/>
+    <default class="big">   <joint damping="6" armature="0.12"/> <position kp="900" kv="90" forcerange="-180 180"/></default>
+    <default class="mid">   <joint damping="3" armature="0.08"/> <position kp="450" kv="45" forcerange="-90 90"/></default>
+    <default class="small"> <joint damping="1" armature="0.03"/> <position kp="150" kv="15" forcerange="-30 30"/></default>
+    <!-- dark joint caps / seals -->
+    <default class="cap">   <geom type="cylinder" rgba="0.16 0.18 0.21 1" density="0"/></default>
+    <!-- teal status ring on each joint -->
+    <default class="ring">  <geom type="cylinder" rgba="0.1 0.7 0.75 1" contype="0" conaffinity="0" density="0"/></default>
+    <default class="finger"><joint type="slide" axis="0 1 0" range="0 0.04" damping="5" armature="0.01"/>
+                            <geom type="box" rgba="0.16 0.18 0.21 1" friction="1.5 0.02 0.001" density="1500"/></default>
+    <default class="visual"><geom contype="0" conaffinity="0" density="0"/></default>
+  </default>
+
+  <asset>
+    <texture name="grid" type="2d" builtin="checker" rgb1="0.2 0.25 0.3" rgb2="0.15 0.18 0.22" width="512" height="512"/>
+    <material name="grid" texture="grid" texrepeat="8 8" reflectance="0.15"/>
+    <texture name="sky" type="skybox" builtin="gradient" rgb1="0.4 0.55 0.7" rgb2="0.05 0.07 0.1" width="512" height="512"/>
+    <!-- textured table top gives the stereo matcher something to lock onto -->
+    <texture name="wood" type="2d" builtin="flat" mark="random" random="0.4" rgb1="0.55 0.42 0.3" markrgb="0.35 0.25 0.15" width="512" height="512"/>
+    <material name="wood" texture="wood" texrepeat="3 3"/>
+    <texture name="speckle" type="2d" builtin="checker" mark="random" random="0.3" rgb1="0.8 0.2 0.2" rgb2="0.6 0.1 0.1" markrgb="1 1 1" width="64" height="64"/>
+    <material name="red" texture="speckle" texrepeat="2 2"/>
+    <texture name="speckle_b" type="2d" builtin="checker" mark="random" random="0.3" rgb1="0.2 0.4 0.85" rgb2="0.1 0.25 0.6" markrgb="1 1 1" width="64" height="64"/>
+    <material name="blue" texture="speckle_b" texrepeat="2 2"/>
+    <texture name="speckle_y" type="2d" builtin="checker" mark="random" random="0.3" rgb1="0.9 0.75 0.15" rgb2="0.7 0.55 0.1" markrgb="0.2 0.2 0.2" width="64" height="64"/>
+    <material name="yellow" texture="speckle_y" texrepeat="2 2"/>
+  </asset>
+
+  <visual>
+    <headlight diffuse="0.6 0.6 0.6" ambient="0.3 0.3 0.3"/>
+    <global azimuth="150" elevation="-25" offwidth="1280" offheight="960"/>
+  </visual>
+
+  <worldbody>
+    <light pos="0.5 0 3" dir="0 0 -1" directional="true"/>
+    <geom name="floor" type="plane" size="0 0 0.05" material="grid"/>
+
+    <!-- Mobile stand and workbench -->
+    <geom name="stand" type="box" pos="0 0 0.36" size="0.2 0.2 0.36" rgba="0.3 0.32 0.35 1"/>
+    <geom name="bench" type="box" pos="0.75 0 0.36" size="0.4 0.6 0.36" material="wood"/>
+
+    <!-- ROBOT: 220 mm mounting flange bolted to the stand top (z = 0.72) -->
+    <body name="base" pos="0 0 0.72">
+      <geom name="flange" class="cap" size="0.11 0.01" pos="0 0 0.01"/>
+      <geom name="base_housing" type="cylinder" size="0.075 0.05" pos="0 0 0.07"/>
+
+      <body name="link1" gravcomp="1" pos="0 0 0.12">
+        <joint name="j1_base_yaw" class="big" axis="0 0 1" range="-3.05 3.05"/>
+        <geom class="ring" size="0.076 0.004"/>
+        <geom type="cylinder" size="0.07 0.06" pos="0 0 0.06"/>
+        <!-- shoulder-pitch housing, axis along y -->
+        <geom type="cylinder" fromto="0 -0.075 0.17 0 0.075 0.17" size="0.07"/>
+        <geom class="cap" fromto="0 0.075 0.17 0 0.085 0.17" size="0.06"/>
+        <geom class="cap" fromto="0 -0.085 0.17 0 -0.075 0.17" size="0.06"/>
+
+        <body name="link2" gravcomp="1" pos="0 0 0.17">
+          <joint name="j2_shoulder_pitch" class="big" axis="0 1 0" range="-2.2 2.2"/>
+          <geom type="capsule" fromto="0 0 0.07 0 0 0.14" size="0.055"/>
+
+          <body name="link3" gravcomp="1" pos="0 0 0.14">
+            <joint name="j3_upperarm_roll" class="mid" axis="0 0 1" range="-3.05 3.05"/>
+            <geom class="ring" size="0.061 0.004"/>
+            <geom type="cylinder" size="0.06 0.045" pos="0 0 0.045"/>
+            <geom type="capsule" fromto="0 0 0.09 0 0 0.29" size="0.048"/>
+            <!-- elbow housing (fixed half), axis along y -->
+            <geom type="cylinder" fromto="0 -0.055 0.33 0 0.05 0.33" size="0.06"/>
+            <geom class="cap" fromto="0 -0.065 0.33 0 -0.055 0.33" size="0.05"/>
+
+            <!-- elbow: the forearm sits 110 mm to the side of the upper arm -->
+            <body name="link4" gravcomp="1" pos="0 0.11 0.33">
+              <joint name="j4_elbow" class="mid" axis="0 1 0" range="-2.75 2.75"/>
+              <geom class="ring" fromto="0 -0.06 0 0 -0.052 0" size="0.061"/>
+              <geom type="cylinder" fromto="0 -0.05 0 0 0.05 0" size="0.06"/>
+              <geom class="cap" fromto="0 0.05 0 0 0.06 0" size="0.05"/>
+              <geom type="capsule" fromto="0 0 0.06 0 0 0.26" size="0.042"/>
+
+              <body name="link5" gravcomp="1" pos="0 0 0.3">
+                <joint name="j5_forearm_roll" class="small" axis="0 0 1" range="-3.05 3.05"/>
+                <geom class="ring" size="0.051 0.004"/>
+                <geom type="cylinder" size="0.05 0.04" pos="0 0 0.04"/>
+                <!-- wrist-pitch housing (fixed half) -->
+                <geom type="cylinder" fromto="0 -0.04 0.12 0 0.045 0.12" size="0.05"/>
+                <geom class="cap" fromto="0 0.045 0.12 0 0.055 0.12" size="0.04"/>
+                <geom type="capsule" fromto="0 0 0.08 0 0 0.1" size="0.045"/>
+
+                <!-- wrist pitch: offset 90 mm back toward the arm's centre line -->
+                <body name="link6" gravcomp="1" pos="0 -0.09 0.12">
+                  <joint name="j6_wrist_pitch" class="small" axis="0 1 0" range="-2.6 2.6"/>
+                  <geom class="ring" fromto="0 0.042 0 0 0.05 0" size="0.051"/>
+                  <geom type="cylinder" fromto="0 -0.045 0 0 0.045 0" size="0.05"/>
+                  <geom class="cap" fromto="0 -0.055 0 0 -0.045 0" size="0.04"/>
+                  <geom type="capsule" fromto="0 0 0.05 0 0 0.07" size="0.042"/>
+
+                  <body name="link7" gravcomp="1" pos="0 0 0.1">
+                    <joint name="j7_flange_roll" class="small" axis="0 0 1" range="-3.05 3.05"/>
+                    <geom class="ring" size="0.043 0.004"/>
+                    <geom type="cylinder" size="0.042 0.02" pos="0 0 0.02"/>
+                    <geom class="cap" size="0.032 0.005" pos="0 0 0.045"/>
+
+                    <!-- Stereo camera bar on a bracket beside the gripper.
+                         Cameras look along +z of link7 (the tool axis): xyaxes x=(1,0,0), y=(0,-1,0).
+                         Baseline 60 mm along link7 x. -->
+                    <body name="stereo" pos="0 0.075 0.11">
+                      <geom class="visual" type="box" pos="0 -0.02 -0.035" size="0.012 0.022 0.004" rgba="0.16 0.18 0.21 1"/>
+                      <geom name="stereo_bar" type="box" size="0.045 0.012 0.012" rgba="0.12 0.12 0.14 1" density="600"/>
+                      <geom class="visual" type="cylinder" pos=" 0.03 0 0.012" size="0.007 0.002" rgba="0.05 0.05 0.1 1"/>
+                      <geom class="visual" type="cylinder" pos="-0.03 0 0.012" size="0.007 0.002" rgba="0.05 0.05 0.1 1"/>
+                      <camera name="stereo_left"  pos="-0.03 0 0.014" xyaxes="1 0 0 0 -1 0" fovy="58"/>
+                      <camera name="stereo_right" pos=" 0.03 0 0.014" xyaxes="1 0 0 0 -1 0" fovy="58"/>
+                    </body>
+
+                    <!-- Parallel gripper; fingers close along link7 y -->
+                    <body name="gripper" pos="0 0 0.05">
+                      <geom type="box" size="0.035 0.05 0.02" pos="0 0 0.02" rgba="0.94 0.95 0.96 1" density="1500"/>
+                      <body name="finger_l" pos="0 0.045 0.08">
+                        <joint name="finger_l" class="finger" axis="0 -1 0"/>
+                        <geom class="finger" size="0.012 0.006 0.04"/>
+                      </body>
+                      <body name="finger_r" pos="0 -0.045 0.08">
+                        <joint name="finger_r" class="finger" axis="0 1 0"/>
+                        <geom class="finger" size="0.012 0.006 0.04"/>
+                      </body>
+                      <site name="tcp" pos="0 0 0.105" size="0.008" rgba="0 1 0 1"/>
+                    </body>
+                  </body>
+                </body>
+              </body>
+            </body>
+          </body>
+        </body>
+      </body>
+    </body>
+
+    <!-- Objects on the bench for the stereo camera to see -->
+    <body name="box_red" pos="0.55 0.1 0.745"><freejoint/><geom type="box" size="0.025 0.025 0.025" material="red" density="400"/></body>
+    <body name="box_blue" pos="0.62 -0.12 0.755"><freejoint/><geom type="box" size="0.03 0.03 0.035" material="blue" density="400"/></body>
+    <body name="cyl_yellow" pos="0.72 0.05 0.76"><freejoint/><geom type="cylinder" size="0.03 0.04" material="yellow" density="400"/></body>
+
+    <!-- mocap target you can drag in the viewer (ctrl+right-drag) -->
+    <body name="target" mocap="true" pos="0.55 0 1.0">
+      <!-- group 2: shown in the viewer, hidden from the stereo cameras (see stereo.py) -->
+      <geom class="visual" type="sphere" size="0.02" rgba="0.2 0.9 0.3 0.5" group="2"/>
+    </body>
+
+    <camera name="overview" pos="1.6 -1.4 1.6" xyaxes="0.66 0.75 0 -0.35 0.31 0.88"/>
+  </worldbody>
+
+  <!-- Adjacent links overlap at the joints; don't let them collide -->
+  <contact>
+    <exclude body1="base" body2="link1"/>
+    <exclude body1="link1" body2="link2"/>
+    <exclude body1="link2" body2="link3"/>
+    <exclude body1="link3" body2="link4"/>
+    <exclude body1="link4" body2="link5"/>
+    <exclude body1="link5" body2="link6"/>
+    <exclude body1="link6" body2="link7"/>
+    <exclude body1="link7" body2="gripper"/>
+    <exclude body1="link7" body2="stereo"/>
+    <exclude body1="gripper" body2="stereo"/>
+  </contact>
+
+  <!-- fingers move together -->
+  <equality>
+    <joint joint1="finger_l" joint2="finger_r" polycoef="0 1 0 0 0"/>
+  </equality>
+
+  <actuator>
+    <position name="a1" joint="j1_base_yaw"       class="big"/>
+    <position name="a2" joint="j2_shoulder_pitch" class="big"/>
+    <position name="a3" joint="j3_upperarm_roll"  class="mid"/>
+    <position name="a4" joint="j4_elbow"          class="mid"/>
+    <position name="a5" joint="j5_forearm_roll"   class="small"/>
+    <position name="a6" joint="j6_wrist_pitch"    class="small"/>
+    <position name="a7" joint="j7_flange_roll"    class="small"/>
+    <!-- 0 = open, 0.04 = closed -->
+    <position name="gripper" joint="finger_l" kp="300" kv="20" forcerange="-60 60"/>
+  </actuator>
+
+  <sensor>
+    <framepos name="tcp_pos" objtype="site" objname="tcp"/>
+    <framequat name="tcp_quat" objtype="site" objname="tcp"/>
+  </sensor>
+
+  <keyframe>
+    <!-- arm qpos (7) + fingers (2) + 3 free bodies (3 x 7) -->
+    <key name="home"
+         qpos="-0.03 0.31 0 1.51 0 1.32 0  0 0
+               0.55 0.1 0.745 1 0 0 0  0.62 -0.12 0.755 1 0 0 0  0.72 0.05 0.76 1 0 0 0"
+         ctrl="-0.03 0.31 0 1.51 0 1.32 0  0"/>
+  </keyframe>
+</mujoco>
